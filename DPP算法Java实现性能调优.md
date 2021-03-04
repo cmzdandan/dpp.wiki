@@ -92,6 +92,7 @@ FullGC通常是停顿时间比较久，因为老年代的空间一般比较大(�
 
 经过上述优化后，继续压测，响应时间能达到17ms，观察服务器性能指标发现，CPU使用率依然不太高，20%左右。
 分析：线程已经开了很多，CPU压不上去，说明线程可能并不忙碌。
+
 验证：
 ps -ef | grep java 	查看当前进行ID  // 348
 
@@ -103,9 +104,9 @@ jstack 348 > jstack.log		抓取线程快照
 grep 'java.lang.Thread.State' jstack.log | wc -l 	统计当前线程总数
 grep -C 5 'runnable' jstack.log	查看jstack.log文件中含有runnable的上下5行的内容
 上面的 pool-14-thread 就是我自己创建的静态线程池，后面的8是当前线程池中的8号线程。
-cat jstack.log | grep 'pool-14-thread'   查看我的业务线程池中各个线程的状态，发现多数都处于waiting on condition状态
+cat jstack.log | grep 'pool-14-thread'   查看我的业务线程池中各个线程的状态，发现多数都处于waiting on condition状态。
+从而知道，线程多数是处于空闲状态，也就是线程虽然多，但是都没怎么干活儿。
 
-从而知道，线程多数是处于空闲状态，也就是线程虽然多，但是都没怎么干活儿。（注：上述截图是事后截图，非当时调优的截图）
 分析：人多活儿少，浪费CPU切换开销。为什么会出现大量线程闲置的状态？
 线程池的7大参数及工作原理回顾：
 核心线程数、最大线程数、存活时间、存活单位、队列大小、线程工厂、拒绝策略；
@@ -122,7 +123,6 @@ cat jstack.log | grep 'pool-14-thread'   查看我的业务线程池中各个线
 核心数调整为8(CPU核数是8)，队列容量5000，最大线程数32(队列够大，应该就不会出现闲置线程了)
 ![压测结果](https://github.com/cmzdandan/dpp/blob/main/images/%E5%8E%8B%E6%B5%8B%E6%95%88%E6%9E%9C.png)
 可以看到，平均响应时间已经到了15ms以内，实际上客户端到服务端中间还有网络开销，客户端还有封包拆包开销，所以，服务器内部处理时间肯定低于15ms。
-
 
 
 补充说明：
