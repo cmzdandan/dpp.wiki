@@ -46,8 +46,36 @@ FullGC通常是停顿时间比较久，因为老年代的空间一般比较大(�
 ###### 配置线程池
 
 调整JVM参数后，虽然不再有FullGC，平均耗时有所下降，依然是耗时很高。然而，CPU使用率却非常低。
-分析：对于每个请求我们的上述步骤都是串行执行，没有使用多线程充分利用CPU资源。
-然后配置了线程池，使用SpringBoot托管方式。
+分析：对于每个请求我们的上述步骤都是串行执行，没有使用多线程充分利用CPU资源。然后配置了线程池。
+`import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.scheduling.annotation.EnableAsync;
+import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
+
+import java.util.concurrent.Executor;
+
+/**
+ * @author cobin.chen 线程池配置
+ */
+@Configuration
+@EnableAsync
+public class ThreadPoolConfig {
+
+	@Bean
+	public Executor taskExecutor() {
+		ThreadPoolTaskExecutor taskExecutor = new ThreadPoolTaskExecutor();
+		taskExecutor.setCorePoolSize(8);
+		taskExecutor.setMaxPoolSize(30);
+		taskExecutor.setQueueCapacity(100);
+		taskExecutor.setKeepAliveSeconds(30);
+		taskExecutor.setThreadNamePrefix("taskExecutor--");
+		taskExecutor.setWaitForTasksToCompleteOnShutdown(true);
+		taskExecutor.setAwaitTerminationSeconds(30);
+		System.out.println("thread pool init.");
+		return taskExecutor;
+	}
+
+}`
 
 ###### 代码优化
 
@@ -127,6 +155,9 @@ cat jstack.log | grep 'pool-14-thread'   查看我的业务线程池中各个线
 
 补充说明：
 根据之前的日志统计耗时分布的经验，又做了一次统计，结果如下：
+
 RT：<font color='red'>9ms</font>
+
 TP95：<font color='red'>11ms</font>
+
 TP99：<font color='red'>14ms</font>
